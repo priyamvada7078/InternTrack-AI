@@ -1,4 +1,4 @@
-
+const mongoose = require("mongoose");
 const Interview = require("../models/interview.model");
 
 // Save completed interview
@@ -16,10 +16,12 @@ const saveInterview = async (req, res) => {
 
     // Basic validation
     if (
-      !role ||
+      typeof role !== "string" ||
+      !role.trim() ||
       !Array.isArray(evaluations) ||
       evaluations.length === 0 ||
-      !report
+      !report ||
+      typeof report !== "object"
     ) {
       return res.status(400).json({
         success: false,
@@ -29,6 +31,7 @@ const saveInterview = async (req, res) => {
 
     if (
       typeof averageScore !== "number" ||
+      Number.isNaN(averageScore) ||
       averageScore < 0 ||
       averageScore > 10
     ) {
@@ -41,7 +44,7 @@ const saveInterview = async (req, res) => {
     // Save only the required evaluation fields
     const questions = evaluations.map((item) => ({
       question: item.question,
-      score: item.score,
+      score: Math.round(Number(item.score) || 0),
       verdict: item.verdict,
       strengths: item.strengths || [],
       missingPoints: item.missingPoints || [],
@@ -50,8 +53,8 @@ const saveInterview = async (req, res) => {
 
     const interview = await Interview.create({
       user: req.user.id,
-      role,
-      company: company || "",
+      role: role.trim(),
+      company: typeof company === "string" ? company.trim() : "",
       interviewType: interviewType || "Mixed",
       difficulty: difficulty || "Intermediate",
       questions,
@@ -99,6 +102,13 @@ const getInterviewHistory = async (req, res) => {
 // Get one interview by ID
 const getInterviewById = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid interview ID.",
+      });
+    }
+
     const interview = await Interview.findOne({
       _id: req.params.id,
       user: req.user.id,

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
 
@@ -6,7 +5,6 @@ import DashboardHeader from "./components/DashboardHeader";
 import CareerMomentum from "./components/CareerMomentum";
 import AIInsight from "./components/AIInsight";
 import NextBestAction from "./components/NextBestAction";
-import NextMoves from "./components/NextMoves";
 import ApplicationJourney from "./components/ApplicationJourney";
 import ActivityTimeline from "./components/ActivityTimeline";
 
@@ -14,6 +12,7 @@ import useDashboard from "./hooks/useDashboard";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import { getCareerInsights } from "../../services/aiService";
 import internshipService from "../../services/internshipService";
+import { normalizeStatus } from "../../utils/formatters";
 
 // Select the highest-priority application
 const getPriorityAction = (applications) => {
@@ -21,12 +20,13 @@ const getPriorityAction = (applications) => {
 
   const sortedApplications = [...applications].sort(
     (a, b) =>
-      new Date(b.appliedDate || 0) - new Date(a.appliedDate || 0)
+      new Date(b.appliedDate || b.createdAt || 0) -
+      new Date(a.appliedDate || a.createdAt || 0)
   );
 
   // Priority 1: Offer
   const offer = sortedApplications.find(
-    (app) => app.status === "Offer"
+    (app) => normalizeStatus(app.status) === "Offer"
   );
 
   if (offer) {
@@ -40,7 +40,7 @@ const getPriorityAction = (applications) => {
 
   // Priority 2: Interview
   const interview = sortedApplications.find(
-    (app) => app.status === "Interview"
+    (app) => normalizeStatus(app.status) === "Interview"
   );
 
   if (interview) {
@@ -57,7 +57,7 @@ const getPriorityAction = (applications) => {
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
   const oldApplication = sortedApplications.find((app) => {
-    if (app.status !== "Applied" || !app.appliedDate) {
+    if (normalizeStatus(app.status) !== "Applied" || !app.appliedDate) {
       return false;
     }
 
@@ -106,7 +106,7 @@ export default function Dashboard() {
       try {
         setActionLoading(true);
 
-        const response = await internshipService.getAllInternships(1);
+        const response = await internshipService.getAllInternships(1, "", "", "", 100);
 
         setApplications(
           Array.isArray(response?.data) ? response.data : []
@@ -192,8 +192,6 @@ export default function Dashboard() {
       {!actionLoading && nextAction && (
         <NextBestAction action={nextAction} />
       )}
-
-      <NextMoves />
 
       <ApplicationJourney data={journeyData} />
 

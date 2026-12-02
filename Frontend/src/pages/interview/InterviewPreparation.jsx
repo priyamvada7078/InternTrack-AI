@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Sparkles,
   BrainCircuit,
@@ -25,12 +26,18 @@ import {
 } from "../../services/aiService";
 
 export default function InterviewPreparation() {
-  const [formData, setFormData] = useState({
-    role: "",
-    company: "",
-    interviewType: "Mixed",
-    difficulty: "Intermediate",
-  });
+  const [searchParams] = useSearchParams();
+  const [formData, setFormData] = useState(() => ({
+    role: searchParams.get("role") || "",
+    company: searchParams.get("company") || "",
+    interviewType: ["Technical", "HR", "Mixed"].includes(searchParams.get("interviewType"))
+      ? searchParams.get("interviewType")
+      : "Mixed",
+    difficulty: ["Beginner", "Intermediate", "Advanced"].includes(searchParams.get("difficulty"))
+      ? searchParams.get("difficulty")
+      : "Intermediate",
+  }));
+
 
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(false);

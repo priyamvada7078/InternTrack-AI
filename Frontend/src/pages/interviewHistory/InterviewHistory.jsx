@@ -234,31 +234,30 @@ export default function InterviewHistory() {
             icon: History,
             label: "Total Sessions",
             value: summary.totalSessions,
-            color: "indigo",
+            bgClass: "bg-indigo-50 dark:bg-indigo-950/60",
+            iconClass: "text-indigo-600 dark:text-indigo-400",
           },
           {
             icon: MessageSquareText,
             label: "Total Questions",
             value: summary.totalQuestions,
-            color: "teal",
+            bgClass: "bg-teal-50 dark:bg-teal-950/60",
+            iconClass: "text-teal-600 dark:text-teal-400",
           },
           {
             icon: Clock,
             label: "Most Recent",
             value: formatDate(summary.mostRecent),
-            color: "violet",
+            bgClass: "bg-violet-50 dark:bg-violet-950/60",
+            iconClass: "text-violet-600 dark:text-violet-400",
           },
-        ].map(({ icon: Icon, label, value, color }) => (
+        ].map(({ icon: Icon, label, value, bgClass, iconClass }) => (
           <div
             key={label}
-            className={`flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900`}
+            className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
           >
-            <div
-              className={`rounded-xl bg-${color}-50 p-3 dark:bg-${color}-950/60`}
-            >
-              <Icon
-                className={`h-5 w-5 text-${color}-600 dark:text-${color}-400`}
-              />
+            <div className={`rounded-xl p-3 ${bgClass}`}>
+              <Icon className={`h-5 w-5 ${iconClass}`} />
             </div>
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">

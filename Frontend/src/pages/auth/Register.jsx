@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Radar, Loader2 } from "lucide-react";
+import { Loader2, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import authService from "../../services/authService";
 
@@ -13,6 +13,7 @@ export default function Register() {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -57,10 +58,7 @@ export default function Register() {
   return (
     <div className="w-full max-w-md rounded-2xl bg-slate-900 p-8 shadow-2xl border border-slate-800">
       {/* Brand Header */}
-      <div className="flex items-center gap-2.5 mb-6">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-teal-400">
-          <Radar className="h-5 w-5 text-white" />
-        </div>
+      <div className="mb-6">
         <span className="text-xl font-bold tracking-tight text-white">
           InternTrack <span className="text-indigo-400">AI</span>
         </span>
@@ -104,15 +102,25 @@ export default function Register() {
 
         <div>
           <label className="block text-xs font-semibold text-slate-400 mb-1">Password</label>
-          <input
-            name="password"
-            type="password"
-            required
-            placeholder="••••••••"
-            value={form.password}
-            onChange={handleChange}
-            className="w-full rounded-xl bg-slate-800/80 border border-slate-700/80 p-3 text-sm text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
-          />
+          <div className="relative">
+            <input
+              name="password"
+              type={showPassword ? "text" : "password"}
+              required
+              placeholder="••••••••"
+              value={form.password}
+              onChange={handleChange}
+              className="w-full rounded-xl bg-slate-800/80 border border-slate-700/80 p-3 pr-10 text-sm text-white placeholder-slate-500 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
         <div>

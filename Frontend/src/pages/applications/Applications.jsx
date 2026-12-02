@@ -1,6 +1,5 @@
-
 import { useState, useMemo, useEffect, useCallback } from "react";
-import { Plus, Briefcase } from "lucide-react";
+import { Plus, Briefcase, AlertCircle, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 // Components
@@ -15,9 +14,8 @@ import EditApplicationModal from "./components/EditApplicationModal";
 import DeleteApplicationModal from "./components/DeleteApplicationModal";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 
-// Data & Service
-
 import internshipService from "../../services/internshipService";
+import { getCompanyName, normalizeStatus } from "../../utils/formatters";
 
 const ITEMS_PER_PAGE = 6;
 
@@ -27,10 +25,12 @@ const Applications = () => {
 
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error , setError] = useState(null);
+  const [error, setError] = useState(null);
+  const [actionError, setActionError] = useState("");
 
   // Search / Filter / Sort state
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [modeFilter, setModeFilter] = useState("All");
   const [sortBy, setSortBy] = useState("dateDesc");
@@ -42,6 +42,13 @@ const Applications = () => {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState(null);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   // Fetch applications from backend API
   const fetchApplications = useCallback(async () => {
     setLoading(true);
@@ -50,9 +57,10 @@ const Applications = () => {
     try {
       const response = await internshipService.getAllInternships(
         1,
-        searchQuery,
+        debouncedSearch,
         statusFilter,
-        modeFilter
+        modeFilter,
+        200
       );
 
       if (response?.data && Array.isArray(response.data)) {
@@ -60,30 +68,27 @@ const Applications = () => {
       } else {
         setApplications([]);
       }
-      } catch (err) {
-        console.warn("Applications fetch error:", err?.message);
-        setError(err);
-        // Clear applications on error to avoid showing stale or demo data
-        setApplications([]);
-      } finally {
+    } catch (err) {
+      console.warn("Applications fetch error:", err?.message);
+      setError(err);
+      setApplications([]);
+    } finally {
       setLoading(false);
     }
-  }, [searchQuery, statusFilter, modeFilter]);
+  }, [debouncedSearch, statusFilter, modeFilter]);
 
   useEffect(() => {
     fetchApplications();
   }, [fetchApplications]);
 
-  // Open application selected through Dashboard's Next Best Action
+  // Open application selected through Dashboard's Next Best Action, Navbar search, or Notifications
   useEffect(() => {
     const targetId = location.state?.openApplicationId;
 
     if (!targetId || loading) return;
 
-    // Only search actual API records, not fallback/demo records
     const targetApplication = applications.find(
-      (app) =>
-        String(app._id || app.id) === String(targetId)
+      (app) => String(app._id || app.id) === String(targetId)
     );
 
     if (targetApplication) {
@@ -96,13 +101,7 @@ const Applications = () => {
       replace: true,
       state: null,
     });
-  }, [
-    location.state,
-    location.pathname,
-    loading,
-    applications,
-    navigate,
-  ]);
+  }, [location.state, location.pathname, loading, applications, navigate]);
 
   // Derived, filtered + sorted + searched list
   const filteredApplications = useMemo(() => {
@@ -112,11 +111,7 @@ const Applications = () => {
       const query = searchQuery.toLowerCase();
 
       result = result.filter((app) => {
-        const companyName =
-          typeof app.company === "object"
-            ? app.company?.name || ""
-            : app.company || "";
-
+        const companyName = getCompanyName(app.company);
         const roleName = app.role || app.title || "";
         const locationName = app.location || "";
 
@@ -130,34 +125,20 @@ const Applications = () => {
 
     if (statusFilter !== "All") {
       result = result.filter(
-        (app) => app.status === statusFilter
+        (app) => normalizeStatus(app.status) === normalizeStatus(statusFilter)
       );
     }
 
     if (modeFilter !== "All") {
-      result = result.filter(
-        (app) => app.mode === modeFilter
-      );
+      result = result.filter((app) => app.mode === modeFilter);
     }
 
     result.sort((a, b) => {
-      const companyA =
-        typeof a.company === "object"
-          ? a.company?.name || ""
-          : a.company || "";
+      const companyA = getCompanyName(a.company);
+      const companyB = getCompanyName(b.company);
 
-      const companyB =
-        typeof b.company === "object"
-          ? b.company?.name || ""
-          : b.company || "";
-
-      const dateA = new Date(
-        a.appliedDate || a.createdAt || 0
-      );
-
-      const dateB = new Date(
-        b.appliedDate || b.createdAt || 0
-      );
+      const dateA = new Date(a.appliedDate || a.createdAt || 0);
+      const dateB = new Date(b.appliedDate || b.createdAt || 0);
 
       switch (sortBy) {
         case "dateAsc":
@@ -178,22 +159,18 @@ const Applications = () => {
     });
 
     return result;
-  }, [
-    applications,
-    searchQuery,
-    statusFilter,
-    modeFilter,
-    sortBy,
-  ]);
+  }, [applications, searchQuery, statusFilter, modeFilter, sortBy]);
 
   const totalPages = Math.max(
     1,
     Math.ceil(filteredApplications.length / ITEMS_PER_PAGE)
   );
 
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+
   const paginatedApplications = filteredApplications.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
+    (safeCurrentPage - 1) * ITEMS_PER_PAGE,
+    safeCurrentPage * ITEMS_PER_PAGE
   );
 
   const handleFilterChange = (setter) => (value) => {
@@ -203,12 +180,20 @@ const Applications = () => {
 
   const handleClearFilters = () => {
     setSearchQuery("");
+    setDebouncedSearch("");
     setStatusFilter("All");
     setModeFilter("All");
+    setCurrentPage(1);
+  };
+
+  const notifyWorkspaceUpdate = () => {
+    window.dispatchEvent(new Event("notifications:updated"));
+    window.dispatchEvent(new Event("applications:updated"));
   };
 
   // CRUD API Handlers
   const handleAddApplication = async (newApplication) => {
+    setActionError("");
     try {
       const payload = {
         title: newApplication.role || newApplication.title,
@@ -218,86 +203,72 @@ const Applications = () => {
         mode: newApplication.mode,
         stipend: newApplication.stipend,
         appliedDate: newApplication.appliedDate,
-        status: newApplication.status,
+        status: normalizeStatus(newApplication.status),
         notes: newApplication.notes,
-        applicationLink:
-          newApplication.applicationLink || "https://example.com",
+        applicationLink: newApplication.applicationLink || "",
       };
 
       const created = await internshipService.createInternship(payload);
 
       if (created?.data) {
         setApplications((prev) => [created.data, ...prev]);
+        notifyWorkspaceUpdate();
       } else {
-        console.warn("Create internship response missing data");
-        setError(new Error("Failed to create internship"));
+        setActionError("Failed to create application. Please try again.");
       }
     } catch (err) {
       console.warn("Create internship error:", err);
-      setError(err);
+      setActionError(err?.message || "Failed to create application.");
     }
   };
 
   const handleUpdateApplication = async (updatedApplication) => {
     const id = updatedApplication.id || updatedApplication._id;
+    setActionError("");
 
     try {
       const payload = {
         title: updatedApplication.role || updatedApplication.title,
         role: updatedApplication.role || updatedApplication.title,
-        company:
-          typeof updatedApplication.company === "object"
-            ? updatedApplication.company?.name
-            : updatedApplication.company,
+        company: getCompanyName(updatedApplication.company),
         location: updatedApplication.location,
         mode: updatedApplication.mode,
         stipend: updatedApplication.stipend,
         appliedDate: updatedApplication.appliedDate,
-        status: updatedApplication.status,
+        status: normalizeStatus(updatedApplication.status),
         notes: updatedApplication.notes,
       };
 
-      const result = await internshipService.updateInternship(
-        id,
-        payload
-      );
+      const result = await internshipService.updateInternship(id, payload);
 
       if (result?.data) {
         setApplications((prev) =>
           prev.map((app) =>
-            String(app.id || app._id) === String(id)
-              ? result.data
-              : app
+            String(app.id || app._id) === String(id) ? result.data : app
           )
         );
-
-        return;
+        notifyWorkspaceUpdate();
+      } else {
+        setActionError("Failed to update application. Please try again.");
       }
     } catch (err) {
       console.warn("Update application error:", err);
+      setActionError(err?.message || "Failed to update application.");
     }
-
-    setApplications((prev) =>
-      prev.map((app) =>
-        String(app.id || app._id) === String(id)
-          ? updatedApplication
-          : app
-      )
-    );
   };
 
   const handleDeleteApplication = async (id) => {
+    setActionError("");
     try {
       await internshipService.deleteInternship(id);
+      setApplications((prev) =>
+        prev.filter((app) => String(app.id || app._id) !== String(id))
+      );
+      notifyWorkspaceUpdate();
     } catch (err) {
       console.warn("Delete application error:", err);
+      setActionError(err?.message || "Failed to delete application.");
     }
-
-    setApplications((prev) =>
-      prev.filter(
-        (app) => String(app.id || app._id) !== String(id)
-      )
-    );
   };
 
   const openEditModal = (application) => {
@@ -345,6 +316,27 @@ const Applications = () => {
         </button>
       </div>
 
+      {/* Inline Action Error Banner */}
+      {actionError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{actionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError("")}
+            aria-label="Dismiss error"
+            className="rounded-lg p-1 hover:bg-rose-100 dark:hover:bg-rose-900/40 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {/* Toolbar: Search + Filters */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-6">
         <SearchBar
@@ -364,43 +356,55 @@ const Applications = () => {
 
       {/* Content Area */}
       {loading ? (
-  <LoadingSpinner label="Fetching applications..." />
-) : error ? (
-  <div className="text-red-600 p-4" role="alert">
-    {error.message || "Failed to load applications."}
-  </div>
-) : paginatedApplications.length > 0 ? (
-  <>
-    <ApplicationTable
-      applications={paginatedApplications}
-      onEdit={openEditModal}
-      onDelete={openDeleteModal}
-    />
-    <div className="grid grid-cols-1 sm:grid-cols-2 md:hidden gap-4">
-      {paginatedApplications.map((app) => (
-        <ApplicationCard
-          key={app.id || app._id}
-          application={app}
-          onEdit={openEditModal}
-          onDelete={openDeleteModal}
+        <LoadingSpinner label="Fetching applications..." />
+      ) : error ? (
+        <div
+          className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center dark:border-rose-900 dark:bg-rose-950/30"
+          role="alert"
+        >
+          <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">
+            {error.message || "Failed to load applications."}
+          </p>
+          <button
+            type="button"
+            onClick={fetchApplications}
+            className="mt-3 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      ) : paginatedApplications.length > 0 ? (
+        <>
+          <ApplicationTable
+            applications={paginatedApplications}
+            onEdit={openEditModal}
+            onDelete={openDeleteModal}
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:hidden gap-4">
+            {paginatedApplications.map((app) => (
+              <ApplicationCard
+                key={app.id || app._id}
+                application={app}
+                onEdit={openEditModal}
+                onDelete={openDeleteModal}
+              />
+            ))}
+          </div>
+          <Pagination
+            currentPage={safeCurrentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+            totalItems={filteredApplications.length}
+            itemsPerPage={ITEMS_PER_PAGE}
+          />
+        </>
+      ) : (
+        <EmptyState
+          isFiltered={isFiltered}
+          onAddClick={() => setIsAddModalOpen(true)}
+          onClearFilters={handleClearFilters}
         />
-      ))}
-    </div>
-    <Pagination
-      currentPage={currentPage}
-      totalPages={totalPages}
-      onPageChange={setCurrentPage}
-      totalItems={filteredApplications.length}
-      itemsPerPage={ITEMS_PER_PAGE}
-    />
-  </>
-) : (
-  <EmptyState
-    isFiltered={isFiltered}
-    onAddClick={() => setIsAddModalOpen(true)}
-    onClearFilters={handleClearFilters}
-  />
-)}
+      )}
 
       {/* Modals */}
       <AddApplicationModal

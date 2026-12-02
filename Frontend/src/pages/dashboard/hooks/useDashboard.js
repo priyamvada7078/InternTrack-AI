@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
 import internshipService from "../../../services/internshipService";
-import { CAREER_MOMENTUM, APPLICATION_JOURNEY, ACTIVITY, NEXT_MOVES } from "../data/dashboardData";
+import { getCompanyName, normalizeStatus, pluralize } from "../../../utils/formatters";
 
 function timeAgo(dateString) {
   if (!dateString) return "Recently";
   const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return "Recently";
   const now = new Date();
-  const diffInMs = now - date;
+  const diffInMs = Math.max(0, now - date);
   const diffInMinutes = Math.floor(diffInMs / (1000 * 60));
   const diffInHours = Math.floor(diffInMinutes / 60);
   const diffInDays = Math.floor(diffInHours / 24);
@@ -17,6 +18,61 @@ function timeAgo(dateString) {
   if (diffInDays === 1) return "Yesterday";
   if (diffInDays < 30) return `${diffInDays} days ago`;
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function buildMomentumMessaging({
+  totalCount,
+  oaCount,
+  interviewCount,
+  offerCount,
+  acceptedCount,
+  momentumScore,
+}) {
+  if (totalCount === 0) {
+    return {
+      statusText: "Ready to start your journey.",
+      aiExplanation:
+        "Add your first internship application to start tracking your pipeline and momentum.",
+    };
+  }
+
+  const summaryParts = [
+    pluralize(totalCount, "application"),
+    pluralize(interviewCount, "active interview"),
+    pluralize(offerCount, "pending offer"),
+  ];
+  if (acceptedCount > 0) {
+    summaryParts.push(`${acceptedCount} accepted`);
+  }
+
+  if (totalCount < 3) {
+    return {
+      statusText: "Early stage — add more applications.",
+      aiExplanation: `You have logged ${summaryParts.join(", ")}. Add at least 3 applications before drawing conversion conclusions.`,
+    };
+  }
+
+  let statusText = "Building momentum — focus on responses.";
+  if (momentumScore >= 80) {
+    statusText = "Exceptional momentum!";
+  } else if (momentumScore >= 60) {
+    statusText = "Strong momentum.";
+  } else if (momentumScore >= 40) {
+    statusText = "Steady progress.";
+  }
+
+  const responses = oaCount + interviewCount + offerCount + acceptedCount;
+  let aiExplanation = `Across ${pluralize(totalCount, "application")}, you have ${pluralize(responses, "response")} (${pluralize(oaCount, "OA")}, ${pluralize(interviewCount, "interview")}, ${pluralize(offerCount, "offer")}${acceptedCount > 0 ? `, ${acceptedCount} accepted` : ""}).`;
+
+  if (responses === 0) {
+    aiExplanation += " Keep refining your resume and targeting roles matching your skills.";
+  } else if (acceptedCount > 0 || offerCount > 0) {
+    aiExplanation += " Review pending offers carefully and stay prepared for remaining rounds.";
+  } else if (interviewCount > 0) {
+    aiExplanation += " Focus on technical interview prep for your active interview stages.";
+  }
+
+  return { statusText, aiExplanation };
 }
 
 export default function useDashboard() {
@@ -32,11 +88,11 @@ export default function useDashboard() {
       if (result?.success && result?.data) {
         setStats(result.data);
       } else {
-        setStats(null);
+        throw new Error(result?.message || "Invalid dashboard response.");
       }
     } catch (err) {
-      console.warn("Dashboard stats API notice: using fallback data", err?.message);
-      setError(null); // Keep fallback active gracefully
+      setStats(null);
+      setError(err?.message || "Failed to load dashboard statistics.");
     } finally {
       setLoading(false);
     }
@@ -46,96 +102,114 @@ export default function useDashboard() {
     fetchStats();
   }, [fetchStats]);
 
-  // Dynamic Career Momentum calculation based on real user applications
-  const momentumScore = stats?.momentumScore ?? (stats?.total === 0 ? 0 : CAREER_MOMENTUM.score);
   const totalCount = stats?.total ?? 0;
+  const appliedCount = stats?.applied ?? 0;
+  const oaCount = stats?.oa ?? 0;
   const interviewCount = stats?.interview ?? 0;
   const offerCount = stats?.offer ?? 0;
-  const responseRate = stats?.responseRate ?? (totalCount > 0 ? `${Math.round(((stats?.oa || 0) + interviewCount + offerCount) / totalCount * 100)}%` : "0%");
+  const acceptedCount = stats?.accepted ?? 0;
+  const addedThisWeek = stats?.addedThisWeek ?? 0;
+  const momentumScore = totalCount === 0 ? 0 : stats?.momentumScore ?? 0;
+  const responseRate =
+    stats?.responseRate ??
+    (totalCount > 0
+      ? `${Math.round(((oaCount + interviewCount + offerCount + acceptedCount) / totalCount) * 100)}%`
+      : "0%");
 
-  let statusText = "You're building strong momentum.";
-  let aiExplanation = `You have logged ${totalCount} applications with ${interviewCount} interview invites and ${offerCount} offers.`;
-  if (totalCount === 0) {
-    statusText = "Ready to start your journey.";
-    aiExplanation = "Add your first internship application to start generating personalized momentum and AI insights.";
-  } else if (offerCount > 0) {
-    statusText = "Exceptional momentum! High offer conversion.";
-    aiExplanation = `Great work! You have received ${offerCount} offer(s) and reached ${interviewCount} interview stage(s).`;
-  } else if (interviewCount > 0) {
-    statusText = "Active interview pipeline.";
-    aiExplanation = `You have ${interviewCount} interview round(s) active. Focus on technical prep and system design.`;
-  }
+  const { statusText, aiExplanation } = buildMomentumMessaging({
+    totalCount,
+    oaCount,
+    interviewCount,
+    offerCount,
+    acceptedCount,
+    momentumScore,
+  });
 
   const momentumData = {
-    ...CAREER_MOMENTUM,
     score: momentumScore,
+    maxScore: 100,
     statusText,
     aiExplanation,
     metrics: {
       applications: totalCount,
-      responseRate: responseRate,
+      responseRate,
       interviews: interviewCount,
       offers: offerCount,
     },
-    weeklyGrowth: totalCount > 0 ? "+14%" : "0%",
+    weeklyGrowth:
+      totalCount === 0
+        ? "0 this week"
+        : `+${addedThisWeek} this week`,
   };
 
-  // Dynamic Pipeline Stages
+  // Dynamic Pipeline Stages (all active/outcome pipeline stages)
   const journeyStages = [
-    { key: "Applied", label: "Applied", count: stats?.applied ?? (stats ? 0 : 42), color: "indigo" },
-    { key: "OA", label: "Online Assessment", count: stats?.oa ?? (stats ? 0 : 8), color: "amber" },
-    { key: "Interview", label: "Interview", count: stats?.interview ?? (stats ? 0 : 9), color: "purple" },
-    { key: "Offer", label: "Offer", count: stats?.offer ?? (stats ? 0 : 3), color: "emerald" },
+    { key: "Applied", label: "Applied", count: appliedCount, color: "indigo" },
+    { key: "OA", label: "Online Assessment", count: oaCount, color: "amber" },
+    { key: "Interview", label: "Interview", count: interviewCount, color: "purple" },
+    { key: "Offer", label: "Offer", count: offerCount, color: "emerald" },
+    { key: "Accepted", label: "Accepted", count: acceptedCount, color: "teal" },
   ];
 
-  // Dynamic Recent Movements
-  let recentMovement = APPLICATION_JOURNEY.recentMovement;
-  if (stats?.recentMovements && Array.isArray(stats.recentMovements) && stats.recentMovements.length > 0) {
-    recentMovement = stats.recentMovements.map((item, idx) => {
-      const companyName = typeof item.company === "object" ? item.company?.name || "Company" : (item.company || "Company");
-      const roleName = item.role || item.title || "Internship";
-      const initial = companyName.charAt(0).toUpperCase();
-      const tints = ["bg-indigo-600", "bg-slate-900", "bg-teal-600", "bg-purple-600", "bg-amber-600"];
-      return {
-        id: item._id || idx,
-        company: companyName,
-        role: roleName,
-        status: item.status,
-        dateAgo: timeAgo(item.updatedAt || item.createdAt),
-        initial,
-        bgTint: tints[idx % tints.length],
-      };
-    });
-  }
+  // Dynamic Recent Movements (from actual database records only)
+  const recentMovement =
+    Array.isArray(stats?.recentMovements) && stats.recentMovements.length > 0
+      ? stats.recentMovements.map((item, idx) => {
+          const companyName = getCompanyName(item.company);
+          const roleName = item.role || item.title || "Internship";
+          const initial = companyName.charAt(0).toUpperCase();
+          const tints = [
+            "bg-indigo-600",
+            "bg-slate-900",
+            "bg-teal-600",
+            "bg-purple-600",
+            "bg-amber-600",
+          ];
+          return {
+            id: item._id || idx,
+            company: companyName,
+            role: roleName,
+            status: normalizeStatus(item.status),
+            dateAgo: timeAgo(item.lastActivityAt || item.appliedDate || item.createdAt),
+            initial,
+            bgTint: tints[idx % tints.length],
+          };
+        })
+      : [];
 
   const journeyData = {
     stages: journeyStages,
     recentMovement,
   };
 
-  // Dynamic Recent Activity Timeline
-  let activityList = ACTIVITY;
-  if (stats?.recentMovements && Array.isArray(stats.recentMovements) && stats.recentMovements.length > 0) {
-    activityList = stats.recentMovements.map((item, idx) => {
-      const companyName = typeof item.company === "object" ? item.company?.name || "Company" : (item.company || "Company");
-      const roleName = item.role || item.title || "Role";
-      const actionText =
-        item.status === "Offer"
-          ? `Received offer from ${companyName}`
-          : item.status === "Interview"
-          ? `Interview scheduled for ${companyName} (${roleName})`
-          : item.status === "OA"
-          ? `Online Assessment invitation from ${companyName}`
-          : `Applied to ${companyName} for ${roleName}`;
+  // Dynamic Recent Activity Timeline (from actual database records only)
+  const activityList =
+    Array.isArray(stats?.recentMovements) && stats.recentMovements.length > 0
+      ? stats.recentMovements.map((item, idx) => {
+          const companyName = getCompanyName(item.company);
+          const roleName = item.role || item.title || "Role";
+          const status = normalizeStatus(item.status);
+          let actionText = `Applied to ${companyName} for ${roleName}`;
+          if (status === "Accepted") {
+            actionText = `Accepted offer from ${companyName} (${roleName})`;
+          } else if (status === "Offer") {
+            actionText = `Received offer from ${companyName} (${roleName})`;
+          } else if (status === "Interview") {
+            actionText = `Interview stage for ${companyName} (${roleName})`;
+          } else if (status === "OA") {
+            actionText = `Online Assessment for ${companyName} (${roleName})`;
+          } else if (status === "Rejected") {
+            actionText = `Application to ${companyName} (${roleName}) marked as Rejected`;
+          }
 
-      return {
-        id: item._id || idx,
-        text: actionText,
-        time: timeAgo(item.updatedAt || item.createdAt),
-        status: item.status,
-      };
-    });
-  }
+          return {
+            id: item._id || idx,
+            text: actionText,
+            time: timeAgo(item.lastActivityAt || item.appliedDate || item.createdAt),
+            status,
+          };
+        })
+      : [];
 
   return {
     loading,

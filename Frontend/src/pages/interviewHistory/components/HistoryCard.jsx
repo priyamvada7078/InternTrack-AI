@@ -115,7 +115,8 @@ export default function HistoryCard({ session, onView, onContinue, onDelete }) {
         <div className="flex flex-wrap gap-4 text-sm text-slate-600 dark:text-slate-400">
           <span className="flex items-center gap-1.5">
             <BarChart2 className="h-4 w-4 text-slate-400" />
-            <span className="font-medium">{questions.length}</span> questions
+            <span className="font-medium">{questions.length}</span>{" "}
+            {questions.length === 1 ? "question" : "questions"}
           </span>
           <span className="flex items-center gap-1.5">
             <Calendar className="h-4 w-4 text-slate-400" />

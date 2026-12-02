@@ -29,7 +29,8 @@ export default function QuestionsModal({ isOpen, onClose, session }) {
               {session.role}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {session.questions?.length ?? 0} questions · {session.interviewType} · {session.difficulty}
+              {session.questions?.length ?? 0}{" "}
+              {(session.questions?.length ?? 0) === 1 ? "question" : "questions"} · {session.interviewType} · {session.difficulty}
             </p>
           </div>
           <button

@@ -26,6 +26,56 @@ const userSchema = new mongoose.Schema({
         enum: ["user", "admin"],
         default: "user",
     },
+    headline: {
+        type: String,
+        default: "",
+        trim: true,
+        maxlength: 120,
+    },
+    education: {
+        type: String,
+        default: "",
+        trim: true,
+        maxlength: 120,
+    },
+    college: {
+        type: String,
+        default: "",
+        trim: true,
+        maxlength: 150,
+    },
+    graduationYear: {
+        type: String,
+        default: "",
+        trim: true,
+        maxlength: 20,
+    },
+    skills: {
+        type: [String],
+        default: [],
+    },
+    preferredRoles: {
+        type: [String],
+        default: [],
+    },
+    preferredLocation: {
+        type: String,
+        default: "",
+        trim: true,
+        maxlength: 100,
+    },
+    linkedinUrl: {
+        type: String,
+        default: "",
+        trim: true,
+        maxlength: 250,
+    },
+    githubUrl: {
+        type: String,
+        default: "",
+        trim: true,
+        maxlength: 250,
+    },
 }, {
     timestamps: true,
 });

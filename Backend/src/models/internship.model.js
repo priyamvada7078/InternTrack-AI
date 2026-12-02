@@ -15,11 +15,25 @@ const internshipSchema = new mongoose.Schema(
     applicationLink: { type: String, default: "" },
     appliedDate: { type: Date, default: Date.now },
     notes: { type: String, default: "" },
-    status: { type: String, default: "Applied", trim: true },
+    status: {
+      type: String,
+      enum: ["Applied", "OA", "Interview", "Interviewing", "Offer", "Rejected", "Accepted"],
+      default: "Applied",
+      trim: true,
+    },
+    lastActivityAt: {
+      type: Date,
+      default: Date.now,
+    },
     // Reference to the user who added this record
-    appliedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    appliedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 module.exports = mongoose.model("Internship", internshipSchema);

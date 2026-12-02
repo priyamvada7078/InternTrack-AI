@@ -41,10 +41,8 @@ const AddApplicationModal = ({ isOpen, onClose, onAdd }) => {
     if (!validate()) return;
 
     const newApplication = {
-      id: `APP-${Date.now()}`,
       ...form,
       title: form.role,
-      logo: `https://logo.clearbit.com/${form.company.toLowerCase().replace(/\s+/g, "")}.com`,
     };
 
     onAdd(newApplication);

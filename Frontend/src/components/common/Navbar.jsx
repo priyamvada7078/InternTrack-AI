@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import {
   Radar,
   Search,
@@ -18,6 +18,8 @@ import { useTheme } from "../../context/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
 import NotificationPanel from "./NotificationPanel";
 import useGlobalSearch from "../../hooks/useGlobalSearch";
+import api from "../../services/api";
+import { getCompanyName } from "../../utils/formatters";
 
 /**
  * Derive initials from a full name.
@@ -35,18 +37,41 @@ export default function Navbar({ onMenuClick }) {
   const [scrolled, setScrolled] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [showSearchResults, setShowSearchResults] = useState(false);
 
-  const { searchQuery, setSearchQuery, searchResults, clearSearch } = useGlobalSearch();
+  const { searchQuery, setSearchQuery, searchResults, clearSearch } =
+    useGlobalSearch();
   const { isDark, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const dropdownRef = useRef(null);
   const searchRef = useRef(null);
+  const bellRef = useRef(null);
 
   const initials = getInitials(user?.name);
   const displayName = user?.name || "User";
+
+  const fetchUnreadCount = useCallback(async () => {
+    try {
+      const response = await api.get("/notifications");
+      setUnreadCount(response.data?.unreadCount || 0);
+    } catch {
+      // Ignore silent badge refresh error
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchUnreadCount();
+    const handleNotificationsUpdated = () => fetchUnreadCount();
+    window.addEventListener("notifications:updated", handleNotificationsUpdated);
+    return () =>
+      window.removeEventListener(
+        "notifications:updated",
+        handleNotificationsUpdated
+      );
+  }, [fetchUnreadCount]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -67,10 +92,13 @@ export default function Navbar({ onMenuClick }) {
     return () => document.removeEventListener("mousedown", onClickOutside);
   }, []);
 
-  const handleSelectResult = () => {
+  const handleSelectResult = (app) => {
     clearSearch();
     setShowSearchResults(false);
-    navigate("/applications");
+    const appId = app._id || app.id;
+    navigate("/applications", {
+      state: appId ? { openApplicationId: appId } : undefined,
+    });
   };
 
   const handleLogout = () => {
@@ -99,19 +127,14 @@ export default function Navbar({ onMenuClick }) {
 
           <div
             onClick={() => navigate("/dashboard")}
-            className="flex shrink-0 items-center gap-2.5 cursor-pointer group"
+            className="flex shrink-0 items-center gap-2 cursor-pointer group"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 via-indigo-500 to-teal-400 shadow-sm transition-transform group-hover:scale-105">
-              <Radar className="h-5 w-5 text-white" strokeWidth={2.25} />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
-                InternTrack <span className="text-indigo-600 dark:text-indigo-400">AI</span>
-              </span>
-              <span className="hidden rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold tracking-wider text-indigo-600 ring-1 ring-inset ring-indigo-200/60 dark:bg-indigo-950/80 dark:text-indigo-400 dark:ring-indigo-800 uppercase sm:inline-block">
-                AI Powered
-              </span>
-            </div>
+            <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+              InternTrack <span className="text-indigo-600 dark:text-indigo-400">AI</span>
+            </span>
+            <span className="hidden rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold tracking-wider text-indigo-600 ring-1 ring-inset ring-indigo-200/60 dark:bg-indigo-950/80 dark:text-indigo-400 dark:ring-indigo-800 uppercase sm:inline-block">
+              AI Powered
+            </span>
           </div>
         </div>
 
@@ -146,28 +169,28 @@ export default function Navbar({ onMenuClick }) {
             <div className="absolute left-0 right-0 top-12 z-50 max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in duration-150">
               {searchResults.length > 0 ? (
                 searchResults.map((app) => {
-                  const compName = typeof app.company === "object" ? app.company.name || "Company" : app.company;
+                  const compName = getCompanyName(app.company);
                   const roleName = app.role || app.title || "";
                   return (
                     <div
                       key={app.id || app._id}
-                      onClick={handleSelectResult}
+                      onClick={() => handleSelectResult(app)}
                       className="flex items-center justify-between gap-3 rounded-xl p-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/80 cursor-pointer"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
                           <Briefcase className="h-4 w-4" />
                         </div>
-                        <div>
-                          <p className="text-xs font-bold text-slate-900 dark:text-white">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                             {compName}
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                             {roleName}
                           </p>
                         </div>
                       </div>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                         {app.status}
                       </span>
                     </div>
@@ -187,17 +210,26 @@ export default function Navbar({ onMenuClick }) {
           {/* Notification Bell */}
           <div className="relative">
             <button
+              ref={bellRef}
               type="button"
               onClick={() => setNotificationsOpen((prev) => !prev)}
-              aria-label="Notifications"
+              aria-label={
+                unreadCount > 0
+                  ? `Notifications (${unreadCount} unread)`
+                  : "Notifications"
+              }
               className="relative flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition-all duration-200 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white cursor-pointer"
             >
               <Bell className="h-4.5 w-4.5" />
-              <span className="absolute right-1.5 top-1.5 flex h-2 w-2 items-center justify-center rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" />
+              {unreadCount > 0 && (
+                <span className="absolute right-1.5 top-1.5 flex h-2 w-2 items-center justify-center rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" />
+              )}
             </button>
             <NotificationPanel
               isOpen={notificationsOpen}
               onClose={() => setNotificationsOpen(false)}
+              onUnreadCountChange={setUnreadCount}
+              triggerRef={bellRef}
             />
           </div>
 

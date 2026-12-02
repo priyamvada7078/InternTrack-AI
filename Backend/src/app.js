@@ -11,12 +11,13 @@ const healthRoutes = require("./routes/health.routes");
 const aiRoutes = require("./routes/ai.routes");
 const interviewRoutes = require("./routes/interview.routes");
 const interviewHistoryRoutes = require("./routes/interviewHistory.routes");
+const notificationRoutes = require("./routes/notification.routes");
 const app = express();
 
 // Enable CORS
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5175",
+    origin: process.env.CLIENT_URL || "http://localhost:5173",
     credentials: true,
   })
 );
@@ -29,6 +30,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/internships", internshipRoutes);
+app.use("/api/notifications", notificationRoutes);
 app.use("/api/health", healthRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/interviews", interviewRoutes);

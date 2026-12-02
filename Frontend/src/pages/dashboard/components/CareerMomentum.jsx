@@ -1,34 +1,53 @@
-import { Sparkles, TrendingUp, CheckCircle2, Award, Briefcase, MessageSquareText } from "lucide-react";
-import { CAREER_MOMENTUM } from "../data/dashboardData";
+import {
+  Sparkles,
+  TrendingUp,
+  CheckCircle2,
+  Award,
+  Briefcase,
+  MessageSquareText,
+} from "lucide-react";
 
 export default function CareerMomentum({ data }) {
-  const momentum = data || CAREER_MOMENTUM;
-  const { score, maxScore = 100, statusText, aiExplanation, metrics, weeklyGrowth } = momentum;
+  const {
+    score = 0,
+    maxScore = 100,
+    statusText = "Ready to start your journey.",
+    aiExplanation = "Add your first internship application to start tracking your momentum.",
+    metrics = { applications: 0, responseRate: "0%", interviews: 0, offers: 0 },
+    weeklyGrowth = "0 this week",
+  } = data || {};
+
+  const progressWidth =
+    score <= 0 ? 0 : Math.min(100, Math.max(4, (score / maxScore) * 100));
 
   const metricCards = [
     {
       label: "Applications",
       value: metrics?.applications ?? 0,
       icon: Briefcase,
-      color: "text-indigo-600 bg-indigo-50 border-indigo-100 dark:text-indigo-400 dark:bg-indigo-950/80 dark:border-indigo-900/60",
+      color:
+        "text-indigo-600 bg-indigo-50 border-indigo-100 dark:text-indigo-400 dark:bg-indigo-950/80 dark:border-indigo-900/60",
     },
     {
       label: "Response Rate",
       value: metrics?.responseRate ?? "0%",
       icon: MessageSquareText,
-      color: "text-teal-600 bg-teal-50 border-teal-100 dark:text-teal-400 dark:bg-teal-950/80 dark:border-teal-900/60",
+      color:
+        "text-teal-600 bg-teal-50 border-teal-100 dark:text-teal-400 dark:bg-teal-950/80 dark:border-teal-900/60",
     },
     {
       label: "Interviews",
       value: metrics?.interviews ?? 0,
       icon: CheckCircle2,
-      color: "text-purple-600 bg-purple-50 border-purple-100 dark:text-purple-400 dark:bg-purple-950/80 dark:border-purple-900/60",
+      color:
+        "text-purple-600 bg-purple-50 border-purple-100 dark:text-purple-400 dark:bg-purple-950/80 dark:border-purple-900/60",
     },
     {
       label: "Offers",
       value: metrics?.offers ?? 0,
       icon: Award,
-      color: "text-emerald-600 bg-emerald-50 border-emerald-100 dark:text-emerald-400 dark:bg-emerald-950/80 dark:border-emerald-900/60",
+      color:
+        "text-emerald-600 bg-emerald-50 border-emerald-100 dark:text-emerald-400 dark:bg-emerald-950/80 dark:border-emerald-900/60",
     },
   ];
 
@@ -40,7 +59,7 @@ export default function CareerMomentum({ data }) {
       <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         {/* Left Column — Score & Heading */}
         <div className="flex flex-col gap-4 lg:max-w-xs">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
                 <TrendingUp className="h-4 w-4" />
@@ -63,14 +82,16 @@ export default function CareerMomentum({ data }) {
             </span>
           </div>
 
-          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{statusText}</p>
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+            {statusText}
+          </p>
 
           {/* Progress Bar */}
           <div className="w-full">
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 p-0.5">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-teal-400 to-emerald-400 transition-all duration-1000 ease-out"
-                style={{ width: `${Math.min(100, Math.max(5, (score / maxScore) * 100))}%` }}
+                style={{ width: `${progressWidth}%` }}
               />
             </div>
           </div>
@@ -107,13 +128,15 @@ export default function CareerMomentum({ data }) {
         </div>
       </div>
 
-      {/* AI Explanation Banner */}
+      {/* Pipeline Summary Banner */}
       <div className="mt-6 flex items-start gap-3 rounded-xl border border-indigo-100/80 bg-gradient-to-r from-indigo-50/60 via-slate-50 to-teal-50/60 p-4 text-slate-700 shadow-2xs dark:border-indigo-900/60 dark:from-indigo-950/40 dark:via-slate-900 dark:to-teal-950/40 dark:text-slate-300">
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
           <Sparkles className="h-4 w-4" />
         </div>
         <div className="flex-1 text-xs leading-relaxed sm:text-sm text-slate-600 dark:text-slate-300">
-          <span className="font-semibold text-slate-900 dark:text-white">AI Insight: </span>
+          <span className="font-semibold text-slate-900 dark:text-white">
+            Pipeline Summary:{" "}
+          </span>
           {aiExplanation}
         </div>
       </div>

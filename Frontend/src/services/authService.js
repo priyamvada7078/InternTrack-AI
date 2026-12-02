@@ -57,6 +57,19 @@ const authService = {
     }
   },
 
+  updateProfile: async (profileData) => {
+    try {
+      const response = await api.put("/auth/profile", profileData);
+      return response.data;
+    } catch (error) {
+      throw (
+        error.response?.data || {
+          message: "Failed to update profile.",
+        }
+      );
+    }
+  },
+
   logout: () => {
     localStorage.removeItem("token");
   },

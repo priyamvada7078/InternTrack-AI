@@ -1,12 +1,11 @@
 import { ArrowRight, ChevronRight, Layers } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { APPLICATION_JOURNEY, STATUS_STYLES } from "../data/dashboardData";
+import { STATUS_STYLES } from "../data/dashboardData";
 
 export default function ApplicationJourney({ data }) {
   const navigate = useNavigate();
-  const journey = data || APPLICATION_JOURNEY;
-  const stages = journey.stages || APPLICATION_JOURNEY.stages;
-  const recentMovement = journey.recentMovement || APPLICATION_JOURNEY.recentMovement;
+  const stages = data?.stages || [];
+  const recentMovement = data?.recentMovement || [];
 
   return (
     <section className="space-y-4">
@@ -37,18 +36,21 @@ export default function ApplicationJourney({ data }) {
       {/* Main Container Card */}
       <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-6 space-y-6">
         {/* Pipeline Stage Connected Cards */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {stages.map((stage, idx) => {
             const isLast = idx === stages.length - 1;
             return (
               <div key={stage.key} className="relative">
-                <div className="flex flex-col justify-between rounded-xl border border-slate-100 bg-slate-50/70 dark:border-slate-800/80 dark:bg-slate-800/40 p-4 transition-all duration-200 hover:border-slate-200 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-800/80 hover:shadow-xs">
-                  <div className="flex items-center justify-between">
+                <div className="flex h-full flex-col justify-between rounded-xl border border-slate-100 bg-slate-50/70 dark:border-slate-800/80 dark:bg-slate-800/40 p-4 transition-all duration-200 hover:border-slate-200 dark:hover:border-slate-700 hover:bg-white dark:hover:bg-slate-800/80 hover:shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       {stage.label}
                     </span>
                     {stage.key === "Offer" && (
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                    )}
+                    {stage.key === "Accepted" && (
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-teal-500" />
                     )}
                   </div>
                   <div className="mt-3 flex items-baseline justify-between">
@@ -56,14 +58,14 @@ export default function ApplicationJourney({ data }) {
                       {stage.count}
                     </span>
                     <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                      apps
+                      {stage.count === 1 ? "app" : "apps"}
                     </span>
                   </div>
                 </div>
 
                 {/* Arrow connector between stages on desktop */}
                 {!isLast && (
-                  <div className="pointer-events-none absolute -right-2.5 top-1/2 hidden -translate-y-1/2 z-10 sm:block">
+                  <div className="pointer-events-none absolute -right-2.5 top-1/2 hidden -translate-y-1/2 z-10 lg:block">
                     <div className="flex h-5 w-5 items-center justify-center rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 shadow-2xs">
                       <ChevronRight className="h-3 w-3" />
                     </div>
@@ -84,7 +86,8 @@ export default function ApplicationJourney({ data }) {
             {recentMovement.length > 0 ? (
               recentMovement.map((item) => {
                 const statusBadgeStyle =
-                  STATUS_STYLES[item.status] || "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
+                  STATUS_STYLES[item.status] ||
+                  "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300";
 
                 return (
                   <div
@@ -92,24 +95,26 @@ export default function ApplicationJourney({ data }) {
                     className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0 transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40 rounded-lg px-2"
                   >
                     {/* Left: Company Logo Initial + Info */}
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className={`flex h-9 w-9 items-center justify-center rounded-xl font-bold text-white shadow-2xs ${item.bgTint || "bg-indigo-600"}`}
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-bold text-white shadow-2xs ${item.bgTint || "bg-indigo-600"}`}
                       >
                         {item.initial || "C"}
                       </div>
-                      <div>
-                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                           {item.company}
                         </h4>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{item.role}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {item.role}
+                        </p>
                       </div>
                     </div>
 
                     {/* Right: Status Tag + Time Ago */}
                     <div className="flex items-center gap-3 ml-auto sm:ml-0">
                       <span
-                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 ${statusBadgeStyle}`}
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusBadgeStyle}`}
                       >
                         {item.status}
                       </span>
@@ -122,7 +127,7 @@ export default function ApplicationJourney({ data }) {
               })
             ) : (
               <p className="text-xs text-slate-400 dark:text-slate-500 py-3 text-center">
-                No recent application movements.
+                No recent application movements yet.
               </p>
             )}
           </div>

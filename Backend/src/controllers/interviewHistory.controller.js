@@ -1,4 +1,7 @@
+const mongoose = require("mongoose");
 const InterviewHistory = require("../models/interviewHistory.model");
+
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // ─────────────────────────────────────────────────────────────────
 // Internal helper – called from ai.controller after generating Q&A
@@ -41,62 +44,86 @@ const getAllHistories = async (req, res) => {
     } = req.query;
 
     // Build the base query – always scoped to the logged-in user
-    const query = { user: req.user.id };
+    const query = { user: new mongoose.Types.ObjectId(req.user.id) };
 
-    // Full-text search on role and company
-    if (search.trim()) {
+    // Search on role and company (escaped regex)
+    if (typeof search === "string" && search.trim()) {
+      const safeSearch = escapeRegex(search.trim());
       query.$or = [
-        { role: { $regex: search.trim(), $options: "i" } },
-        { company: { $regex: search.trim(), $options: "i" } },
+        { role: { $regex: safeSearch, $options: "i" } },
+        { company: { $regex: safeSearch, $options: "i" } },
       ];
     }
 
     if (interviewType !== "All") query.interviewType = interviewType;
     if (difficulty !== "All") query.difficulty = difficulty;
 
-    // Date range filter
+    // Date range filter (validate dates)
     if (dateFrom || dateTo) {
-      query.generatedAt = {};
-      if (dateFrom) query.generatedAt.$gte = new Date(dateFrom);
+      const dateFilter = {};
+      if (dateFrom) {
+        const start = new Date(dateFrom);
+        if (Number.isNaN(start.getTime())) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid dateFrom filter.",
+          });
+        }
+        dateFilter.$gte = start;
+      }
       if (dateTo) {
         const end = new Date(dateTo);
+        if (Number.isNaN(end.getTime())) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid dateTo filter.",
+          });
+        }
         end.setHours(23, 59, 59, 999);
-        query.generatedAt.$lte = end;
+        dateFilter.$lte = end;
       }
+      query.generatedAt = dateFilter;
     }
 
     const sortOption = sort === "oldest" ? { generatedAt: 1 } : { generatedAt: -1 };
-    const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10)));
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 9));
     const skip = (pageNum - 1) * limitNum;
 
-    const [total, histories] = await Promise.all([
+    const [total, histories, summaryAgg] = await Promise.all([
       InterviewHistory.countDocuments(query),
       InterviewHistory.find(query)
         .sort(sortOption)
         .skip(skip)
         .limit(limitNum)
         .lean(),
+      InterviewHistory.aggregate([
+        { $match: query },
+        {
+          $group: {
+            _id: null,
+            totalQuestions: {
+              $sum: { $size: { $ifNull: ["$questions", []] } },
+            },
+            mostRecent: { $max: "$generatedAt" },
+          },
+        },
+      ]),
     ]);
 
-    // Aggregate summary stats from the filtered result set
-    const totalQuestions = histories.reduce(
-      (sum, h) => sum + (h.questions?.length ?? 0),
-      0
-    );
-    const mostRecent = histories.length > 0 ? histories[0].generatedAt : null;
+    const aggStats = summaryAgg[0] || {};
 
     return res.status(200).json({
       success: true,
       total,
       page: pageNum,
       limit: limitNum,
-      totalPages: Math.ceil(total / limitNum),
+      totalPages: Math.max(1, Math.ceil(total / limitNum)),
       data: histories,
       summary: {
         totalSessions: total,
-        totalQuestions,
-        mostRecent,
+        totalQuestions: aggStats.totalQuestions ?? 0,
+        mostRecent: aggStats.mostRecent ?? null,
       },
     });
   } catch (error) {
@@ -117,6 +144,13 @@ const getAllHistories = async (req, res) => {
 // ─────────────────────────────────────────────────────────────────
 const getHistoryById = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid interview history ID.",
+      });
+    }
+
     const history = await InterviewHistory.findOne({
       _id: req.params.id,
       user: req.user.id,
@@ -145,6 +179,13 @@ const getHistoryById = async (req, res) => {
 // ─────────────────────────────────────────────────────────────────
 const deleteHistory = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid interview history ID.",
+      });
+    }
+
     const history = await InterviewHistory.findOneAndDelete({
       _id: req.params.id,
       user: req.user.id,

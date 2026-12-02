@@ -1,9 +1,23 @@
 import { useState } from "react";
 import { X, Building2, Briefcase, MapPin, Calendar, Wallet, Globe2 } from "lucide-react";
 import { STATUS_OPTIONS, MODE_OPTIONS } from "../data/applicationsData";
+import {
+  formatDateInput,
+  getCompanyName,
+  normalizeStatus,
+} from "../../../utils/formatters";
 
 const EditApplicationModal = ({ isOpen, onClose, onUpdate, application }) => {
-  const [form, setForm] = useState(() => (application ? { ...application } : null));
+  const [form, setForm] = useState(() =>
+    application
+      ? {
+          ...application,
+          company: getCompanyName(application.company),
+          appliedDate: formatDateInput(application.appliedDate),
+          status: normalizeStatus(application.status),
+        }
+      : null
+  );
   const [errors, setErrors] = useState({});
 
   if (!isOpen || !form) return null;
@@ -17,8 +31,12 @@ const EditApplicationModal = ({ isOpen, onClose, onUpdate, application }) => {
 
   const validate = () => {
     const newErrors = {};
-    if (!form.company || (typeof form.company === "string" && !form.company.trim())) newErrors.company = "Company name is required";
-    if (!form.role && !form.title) newErrors.role = "Role is required";
+    if (!form.company || (typeof form.company === "string" && !form.company.trim())) {
+      newErrors.company = "Company name is required";
+    }
+    if (!form.role && !form.title) {
+      newErrors.role = "Role is required";
+    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -37,7 +55,7 @@ const EditApplicationModal = ({ isOpen, onClose, onUpdate, application }) => {
         : "border-slate-200 dark:border-slate-700 focus:border-indigo-400 dark:focus:border-indigo-500"
     }`;
 
-  const companyVal = typeof form.company === "object" ? form.company.name || "" : form.company;
+  const companyVal = getCompanyName(form.company);
   const roleVal = form.role || form.title || "";
 
   return (

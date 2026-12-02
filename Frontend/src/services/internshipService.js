@@ -40,12 +40,18 @@ const internshipService = {
     }
   },
 
-  getAllInternships: async (page = 1, search = "", status = "", mode = "") => {
+  getAllInternships: async (
+    page = 1,
+    search = "",
+    status = "",
+    mode = "",
+    limit = 100
+  ) => {
     try {
       const response = await api.get("/internships", {
         params: {
           page,
-          limit: 50,
+          limit,
           search,
           status: status === "All" ? "" : status,
           mode: mode === "All" ? "" : mode,

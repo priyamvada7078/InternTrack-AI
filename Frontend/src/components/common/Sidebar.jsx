@@ -87,11 +87,7 @@ export default function Sidebar({
           {/* Brand Section */}
           <div className="flex items-center justify-between px-4 py-4 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-3 overflow-hidden">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-teal-500 shadow-2xs">
-                <Radar className="h-5 w-5 text-white" />
-              </div>
-
-              {!collapsed && (
+              {!collapsed ? (
                 <div className="truncate">
                   <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate">
                     InternTrack AI
@@ -100,6 +96,10 @@ export default function Sidebar({
                     Career Assistant
                   </p>
                 </div>
+              ) : (
+                <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                  IT
+                </span>
               )}
             </div>
 
